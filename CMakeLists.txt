@@ -21,6 +21,7 @@ include_directories(src/core)
 
 add_executable(example src/examples/main.cpp)
 add_executable(benchmark src/benchmark/main.cpp)
+add_executable(bench_json src/benchmark/bench_json.cpp)
 
 set(DOCTEST_DOWNLOAD_DIR ${CMAKE_CURRENT_BINARY_DIR}/doctest)
 file(DOWNLOAD

@@ -36,6 +36,38 @@ On Linux/Mac, use the following commands:
 ./build/test_alex
 ```
 
+### Interactive Demo
+This repository includes an interactive web demo that visualizes ALEX's internal structure and performance characteristics.
+
+**Step 1: Build the project**
+```bash
+./build.sh
+```
+
+**Step 2: Generate benchmark data for the demo**
+```bash
+./build/bench_json
+```
+This runs multiple scenarios (read-only, write-heavy, mixed workloads across different key distributions) and writes the results to `demo/data.json`.
+
+**Step 3: Start a local server**
+
+You can use any static file server. For example, with Python:
+```bash
+# Python 3
+python3 -m http.server 8000
+
+# Python 2
+python -m SimpleHTTPServer 8000
+```
+Then open [http://localhost:8000/demo/](http://localhost:8000/demo/) in your browser.
+
+Alternatively, if you have Node.js installed:
+```bash
+npx serve .
+```
+
+### Benchmark
 To run the benchmark on a synthetic dataset with 1000 normally-distributed keys:
 ```
 ./build/benchmark \

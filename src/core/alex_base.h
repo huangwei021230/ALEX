@@ -24,8 +24,21 @@
 #include <vector>
 #ifdef _MSC_VER
 #include <intrin.h>
-#else
+#elif defined(__x86_64__) || defined(__i386__)
 #include <x86intrin.h>
+#else
+// ARM / other architectures: provide x86 intrinsic fallbacks
+static inline unsigned long long _tzcnt_u64(unsigned long long x) {
+    if (x == 0) return 64;
+    return __builtin_ctzll(x);
+}
+static inline unsigned long long _lzcnt_u64(unsigned long long x) {
+    if (x == 0) return 64;
+    return __builtin_clzll(x);
+}
+static inline int _mm_popcnt_u64(unsigned long long x) {
+    return __builtin_popcountll(x);
+}
 #endif
 #include <bitset>
 #include <cassert>
@@ -377,10 +390,14 @@ class CPUID {
   explicit CPUID(unsigned i, unsigned j) {
 #ifdef _WIN32
     __cpuidex((int*)regs, (int)i, (int)j);
-#else
+#elif defined(__x86_64__) || defined(__i386__)
     asm volatile("cpuid"
                  : "=a"(regs[0]), "=b"(regs[1]), "=c"(regs[2]), "=d"(regs[3])
                  : "a"(i), "c"(j));
+#else
+    // Non-x86: zero out regs
+    regs[0] = regs[1] = regs[2] = regs[3] = 0;
+    (void)i; (void)j;
 #endif
   }
 
@@ -392,6 +409,10 @@ class CPUID {
 
 // https://en.wikipedia.org/wiki/CPUID#EAX=7,_ECX=0:_Extended_Features
 inline bool cpu_supports_bmi() {
+#if defined(__x86_64__) || defined(__i386__)
   return static_cast<bool>(CPUID(7, 0).EBX() & (1 << 3));
+#else
+  return false;
+#endif
 }
 }
