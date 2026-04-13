@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALEX: An Updatable Adaptive Learned Index - Interactive Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav id="navbar">
+        <div class="nav-brand">ALEX</div>
+        <div class="nav-links">
+            <a href="#hero">Home</a>
+            <a href="#gapped-array">Gapped Array</a>
+            <a href="#model-search">Model Search</a>
+            <a href="#adaptive-tree">Adaptive RMI</a>
+            <a href="#performance">Performance</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="hero">
+        <div class="hero-content">
+            <h1>ALEX</h1>
+            <p class="subtitle">An Updatable Adaptive Learned Index</p>
+            <p class="description">
+                ALEX is an in-memory index structure that uses machine learning models to map keys to positions,
+                achieving superior read performance while supporting efficient inserts and deletes through
+                innovative data structure design.
+            </p>
+            <div class="key-features">
+                <div class="feature-card">
+                    <div class="feature-icon">&#x1D53C;</div>
+                    <h3>Gapped Arrays</h3>
+                    <p>Model-based gaps reduce insert cost</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">&fnof;</div>
+                    <h3>Linear Models</h3>
+                    <p>Learned CDF for O(1) position prediction</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">2<sup>k</sup></div>
+                    <h3>Exponential Search</h3>
+                    <p>Efficient correction from model prediction</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">&darr;</div>
+                    <h3>Adaptive RMI</h3>
+                    <p>Dynamic tree restructuring for any workload</p>
+                </div>
+            </div>
+            <a href="#gapped-array" class="cta-button">Explore the Demo &darr;</a>
+        </div>
+    </section>
+
+    <!-- Section 1: Gapped Array -->
+    <section id="gapped-array" class="demo-section">
+        <div class="section-header">
+            <h2>1. Gapped Array</h2>
+            <p class="section-subtitle">How intentional gaps enable fast model-based inserts</p>
+        </div>
+
+        <div class="explanation-panel">
+            <p>
+                Traditional sorted arrays require <strong>O(n)</strong> shifts per insert. ALEX uses <em>gapped arrays</em>:
+                the linear model predicts where each key should go, and gaps are placed according to the predicted CDF.
+                Inserts only need to shift elements until they reach a gap, dramatically reducing the average number of shifts.
+            </p>
+        </div>
+
+        <div class="vis-container stacked">
+            <div class="vis-panel">
+                <h3>Packed Array (Traditional)</h3>
+                <div id="packed-array" class="array-vis"></div>
+                <div class="array-stats">
+                    <span>Shifts: <strong id="packed-shifts">0</strong></span>
+                    <span>Density: <strong>100%</strong></span>
+                </div>
+            </div>
+            <div class="vis-panel">
+                <h3>Gapped Array (ALEX)</h3>
+                <div id="gapped-array-vis" class="array-vis"></div>
+                <div class="array-stats">
+                    <span>Shifts: <strong id="gapped-shifts">0</strong></span>
+                    <span>Density: <strong id="gapped-density">70%</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="btn-insert-both" class="btn btn-primary">Insert Random Key</button>
+            <button id="btn-insert-10" class="btn btn-secondary">Insert 10 Keys</button>
+            <button id="btn-reset-arrays" class="btn btn-outline">Reset</button>
+        </div>
+
+        <div class="chart-container">
+            <h3>Cumulative Shifts: Packed vs. Gapped Array</h3>
+            <canvas id="chart-shifts"></canvas>
+        </div>
+
+        <div class="insight-box">
+            <h4>Key Insight</h4>
+            <p>
+                The gapped array places gaps according to the model's predicted CDF, so inserts near
+                the predicted position find a nearby gap quickly. On average, inserts require only
+                <strong>O(1)</strong> shifts when the model is accurate, compared to <strong>O(n)</strong>
+                for a packed array.
+            </p>
+        </div>
+    </section>
+
+    <!-- Section 2: Model-Based Search -->
+    <section id="model-search" class="demo-section alt-bg">
+        <div class="section-header">
+            <h2>2. Model-Based Insert &amp; Exponential Search</h2>
+            <p class="section-subtitle">Linear models predict position; exponential search corrects the error</p>
+        </div>
+
+        <div class="explanation-panel">
+            <p>
+                Each data node in ALEX has a linear model <code>pos = a &middot; key + b</code> that predicts where a key
+                should be located. For lookups, the model prediction is used as a starting point, and
+                <em>exponential search</em> (doubling the search radius) efficiently finds the exact position.
+                This is faster than binary search when the model error is small.
+            </p>
+        </div>
+
+        <div class="vis-container">
+            <div class="vis-panel wide">
+                <h3>Model Prediction &amp; Search</h3>
+                <canvas id="canvas-model-search" width="900" height="400"></canvas>
+                <div class="search-info">
+                    <span>Search key: <strong id="search-key-display">--</strong></span>
+                    <span>Model prediction: <strong id="model-pred-display">--</strong></span>
+                    <span>Actual position: <strong id="actual-pos-display">--</strong></span>
+                    <span>Search iterations: <strong id="search-iters-display">--</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="btn-search-random" class="btn btn-primary">Search Random Key</button>
+            <button id="btn-search-step" class="btn btn-secondary">Step Through Search</button>
+            <button id="btn-toggle-model-quality" class="btn btn-outline">Toggle Model Quality</button>
+        </div>
+
+        <div class="side-by-side">
+            <div class="chart-container half">
+                <h3>Search Iterations: Exponential vs Binary</h3>
+                <canvas id="chart-search-comparison"></canvas>
+            </div>
+            <div class="chart-container half">
+                <h3>Model Error Distribution</h3>
+                <canvas id="chart-model-error"></canvas>
+            </div>
+        </div>
+
+        <div class="insight-box">
+            <h4>Key Insight</h4>
+            <p>
+                Exponential search starts at the model's predicted position and doubles the search radius.
+                When the model error is <strong>e</strong>, exponential search takes <strong>O(log e)</strong> iterations.
+                Since learned models typically have small errors, this outperforms binary search's
+                <strong>O(log n)</strong> on the full array.
+            </p>
+        </div>
+    </section>
+
+    <!-- Section 3: Adaptive RMI Tree -->
+    <section id="adaptive-tree" class="demo-section">
+        <div class="section-header">
+            <h2>3. Adaptive RMI Tree Structure</h2>
+            <p class="section-subtitle">The tree restructures itself based on workload characteristics</p>
+        </div>
+
+        <div class="explanation-panel">
+            <p>
+                ALEX organizes data in a <em>Recursive Model Index (RMI)</em> tree. Internal <strong>model nodes</strong>
+                route queries using learned models, while leaf <strong>data nodes</strong> store key-value pairs in
+                gapped arrays. When a data node becomes too costly (too many shifts per insert), ALEX
+                adaptively splits or expands nodes to maintain performance.
+            </p>
+        </div>
+
+        <div class="vis-container">
+            <div class="vis-panel wide">
+                <h3>RMI Tree Visualization</h3>
+                <div id="tree-vis-container">
+                    <canvas id="canvas-tree" width="1000" height="500"></canvas>
+                </div>
+                <div class="tree-stats">
+                    <span>Model Nodes: <strong id="tree-model-nodes">1</strong></span>
+                    <span>Data Nodes: <strong id="tree-data-nodes">4</strong></span>
+                    <span>Total Keys: <strong id="tree-total-keys">0</strong></span>
+                    <span>Tree Depth: <strong id="tree-depth">2</strong></span>
+                    <span>Sideways Splits: <strong id="tree-sideways">0</strong></span>
+                    <span>Downward Splits: <strong id="tree-downward">0</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="btn-tree-insert" class="btn btn-primary">Insert 50 Keys</button>
+            <button id="btn-tree-insert-skewed" class="btn btn-secondary">Insert Skewed (hotspot)</button>
+            <button id="btn-tree-reset" class="btn btn-outline">Reset Tree</button>
+        </div>
+
+        <div class="split-explanation">
+            <div class="split-type">
+                <h4>Sideways Split</h4>
+                <div class="split-diagram" id="sideways-diagram">
+                    <canvas id="canvas-sideways" width="400" height="200"></canvas>
+                </div>
+                <p>Splits a data node into two within the same parent model node.
+                   The parent expands its pointer array to accommodate the new child.</p>
+            </div>
+            <div class="split-type">
+                <h4>Downward Split</h4>
+                <div class="split-diagram" id="downward-diagram">
+                    <canvas id="canvas-downward" width="400" height="200"></canvas>
+                </div>
+                <p>Creates a new model node as parent, pushing the tree one level deeper.
+                   Used when the parent's fanout would exceed the maximum.</p>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h3>Node Count Evolution During Inserts</h3>
+            <canvas id="chart-node-evolution"></canvas>
+        </div>
+
+        <div class="insight-box">
+            <h4>Key Insight</h4>
+            <p>
+                Unlike static learned indexes (e.g., the original RMI), ALEX dynamically restructures
+                its tree in response to workload changes. Hot data regions get more data nodes
+                (finer granularity), while cold regions remain compacted. This <strong>cost-based
+                splitting policy</strong> ensures that no single node becomes a bottleneck.
+            </p>
+        </div>
+    </section>
+
+    <!-- Section 4: Performance -->
+    <section id="performance" class="demo-section alt-bg">
+        <div class="section-header">
+            <h2>4. Performance Evaluation</h2>
+            <p class="section-subtitle">How ALEX compares to traditional and learned index structures</p>
+        </div>
+
+        <div class="explanation-panel">
+            <p>
+                ALEX achieves significant performance advantages over both traditional B-trees and
+                static learned indexes. Its combination of gapped arrays, learned models, and adaptive
+                structure provides excellent throughput across varying read-write ratios.
+            </p>
+        </div>
+
+        <div class="perf-overview">
+            <div class="perf-card up">
+                <div class="perf-number">up to 4.1&times;</div>
+                <div class="perf-label">Faster reads vs B+Tree</div>
+            </div>
+            <div class="perf-card up">
+                <div class="perf-number">up to 2.2&times;</div>
+                <div class="perf-label">Faster writes vs B+Tree</div>
+            </div>
+            <div class="perf-card down">
+                <div class="perf-number">~0.6&times;</div>
+                <div class="perf-label">Memory usage vs B+Tree</div>
+            </div>
+        </div>
+
+        <div class="side-by-side">
+            <div class="chart-container half">
+                <h3>Read-Only Throughput (Mops/s)</h3>
+                <canvas id="chart-read-throughput"></canvas>
+            </div>
+            <div class="chart-container half">
+                <h3>Write-Heavy Throughput (Mops/s)</h3>
+                <canvas id="chart-write-throughput"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h3>Mixed Workload: Throughput vs. Write Ratio</h3>
+            <canvas id="chart-mixed-workload"></canvas>
+        </div>
+
+        <div class="side-by-side">
+            <div class="chart-container half">
+                <h3>Index Size (MB) per 100M Keys</h3>
+                <canvas id="chart-space"></canvas>
+            </div>
+            <div class="chart-container half">
+                <h3>Why ALEX is Fast: Component Breakdown</h3>
+                <canvas id="chart-component-breakdown"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h3>Throughput Over Time (Adaptive Behavior Under Shifting Workload)</h3>
+            <canvas id="chart-throughput-over-time"></canvas>
+        </div>
+
+        <div class="insight-box">
+            <h4>Key Insight</h4>
+            <p>
+                ALEX's performance advantage comes from the synergy of its components:
+                <strong>(1)</strong> Linear models provide O(1) position prediction,
+                <strong>(2)</strong> Gapped arrays reduce insert shifts to near O(1),
+                <strong>(3)</strong> Exponential search efficiently corrects model error in O(log e),
+                <strong>(4)</strong> Adaptive tree structure redistributes capacity to match workload.
+                Together, they deliver consistent performance across diverse workloads.
+            </p>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <p>
+            Based on the paper: <em>"ALEX: An Updatable Adaptive Learned Index"</em>
+            by Ding et al., SIGMOD 2020
+        </p>
+        <p class="footer-sub">Interactive visualization demo for the ALEX C++ implementation</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
