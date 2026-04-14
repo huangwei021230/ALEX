@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALEX Live Demo</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="topbar">
+        <span class="brand">ALEX LIVE DEMO</span>
+        <div class="connection-status">
+            <div id="status-dot" class="status-dot"></div>
+            <span id="status-text">Disconnected</span>
+        </div>
+    </div>
+
+    <main>
+        <div class="controls">
+            <button id="btn-insert-uniform" class="btn btn-primary" disabled>Insert Uniform</button>
+            <button id="btn-insert-skew" class="btn btn-secondary" disabled>Insert Skew</button>
+            <input id="lookup-key" class="lookup-input" type="number" step="any" placeholder="Key (optional)">
+            <button id="btn-lookup" class="btn btn-green" disabled>Lookup</button>
+            <button id="btn-reset" class="btn btn-outline" disabled>Reset</button>
+        </div>
+
+        <div id="global-stats" class="global-stats">
+            <span>Keys: <strong>-</strong></span>
+            <span>Inserts: <strong>-</strong></span>
+            <span>Lookups: <strong>-</strong></span>
+        </div>
+
+        <div class="panels">
+            <div class="panel">
+                <div class="panel-title" id="tree-panel-title">RMI Tree</div>
+                <div class="panel-body">
+                    <canvas id="canvas-tree"></canvas>
+                </div>
+                <div class="stats-bar" id="tree-stats"></div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title" id="array-panel-title">Gapped Array</div>
+                <div class="panel-body" id="array-panel-body"></div>
+                <div class="stats-bar" id="array-stats"></div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title" id="search-panel-title">Exponential Search</div>
+                <div class="panel-body">
+                    <canvas id="canvas-search"></canvas>
+                </div>
+                <div class="stats-bar" id="search-stats"></div>
+            </div>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
