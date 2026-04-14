@@ -23,7 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initGappedArrayDemo();
     initModelSearchDemo();
     initAdaptiveTreeDemo();
-    initPerformanceCharts();
     drawSplitDiagrams();
     window.addEventListener('resize', drawSplitDiagrams);
 });
@@ -81,74 +80,82 @@ function initGappedArrayDemo() {
     }
 
     function insertPacked(key) {
-        // Find insertion position via binary search
+        // Find insertion position
         let pos = 0;
         while (pos < packedArray.length && packedArray[pos] < key) pos++;
-        // Check duplicate
-        if (pos < packedArray.length && packedArray[pos] === key) return 0;
         const shifts = packedArray.length - pos;
         packedArray.splice(pos, 0, key);
         if (packedArray.length > PACKED_SIZE + 15) packedArray.length = PACKED_SIZE + 15;
-        // Highlight
-        setTimeout(() => highlightSlot('packed-array', pos, 'highlight-insert'), 50);
-        for (let i = pos + 1; i <= pos + Math.min(shifts, 5); i++) {
-            setTimeout(() => highlightSlot('packed-array', i, 'highlight-shift'), 50);
-        }
+
+        // Highlight every cell that actually moved (all of them, not just 5)
+        const lastShifted = Math.min(pos + shifts, packedArray.length - 1);
+        setTimeout(() => {
+            highlightSlot('packed-array', pos, 'highlight-insert');
+            for (let i = pos + 1; i <= lastShifted; i++) {
+                highlightSlot('packed-array', i, 'highlight-shift');
+            }
+        }, 50);
         return shifts;
     }
 
     function insertGapped(key) {
-        // Model prediction: linear interpolation
-        const filledKeys = gappedData.filter(v => v !== null).sort((a, b) => a - b);
-        const minK = filledKeys[0], maxK = filledKeys[filledKeys.length - 1];
-        const a = (GAPPED_SIZE - 1) / (maxK - minK);
-        const b = -a * minK;
-        let predicted = Math.round(a * key + b);
-        predicted = Math.max(0, Math.min(GAPPED_SIZE - 1, predicted));
-
-        // Exponential search for correct position
-        let pos = predicted;
-        if (gappedData[pos] !== null && gappedData[pos] === key) return 0;
-
-        // Find actual sorted position
-        let actual = predicted;
-        if (gappedData[actual] !== null && gappedData[actual] < key) {
-            while (actual < GAPPED_SIZE - 1 && gappedData[actual] !== null && gappedData[actual] < key) actual++;
-        } else if (gappedData[actual] !== null && gappedData[actual] > key) {
-            while (actual > 0 && gappedData[actual] !== null && gappedData[actual] > key) actual--;
-            if (gappedData[actual] !== null && gappedData[actual] < key) actual++;
+        // Find the correct sorted insertion position, treating gaps as transparent.
+        // After this loop, every filled slot strictly before insertPos is < key,
+        // and every filled slot at or after insertPos is > key.
+        let insertPos = 0;
+        while (insertPos < GAPPED_SIZE &&
+               (gappedData[insertPos] === null || gappedData[insertPos] < key)) {
+            insertPos++;
         }
 
-        // If slot is empty, just place it
-        if (gappedData[actual] === null) {
-            gappedData[actual] = key;
-            setTimeout(() => highlightSlot('gapped-array-vis', actual, 'highlight-insert'), 50);
-            return 0;
+        // Look for the nearest gap on either side of insertPos.
+        // A gap at insertPos itself counts as the right-side gap (zero shifts).
+        let rightGap = -1, leftGap = -1;
+        for (let i = insertPos; i < GAPPED_SIZE; i++) {
+            if (gappedData[i] === null) { rightGap = i; break; }
+        }
+        for (let i = insertPos - 1; i >= 0; i--) {
+            if (gappedData[i] === null) { leftGap = i; break; }
         }
 
-        // Find nearest gap and shift
-        let gapRight = actual, gapLeft = actual;
-        while (gapRight < GAPPED_SIZE && gappedData[gapRight] !== null) gapRight++;
-        while (gapLeft >= 0 && gappedData[gapLeft] !== null) gapLeft--;
-
-        let shifts = 0;
-        if (gapRight < GAPPED_SIZE && (gapLeft < 0 || gapRight - actual <= actual - gapLeft)) {
-            // Shift right
-            shifts = gapRight - actual;
-            for (let i = gapRight; i > actual; i--) gappedData[i] = gappedData[i - 1];
-            gappedData[actual] = key;
-        } else if (gapLeft >= 0) {
-            // Shift left
-            shifts = actual - gapLeft;
-            for (let i = gapLeft; i < actual; i++) gappedData[i] = gappedData[i + 1];
-            gappedData[actual - 1 < 0 ? 0 : actual] = key;
-        } else {
-            // No gap found, expand (simplified)
+        // Fallback: array is full, just append (educational simplification)
+        if (rightGap === -1 && leftGap === -1) {
             gappedData.push(key);
-            shifts = 1;
+            return 1;
         }
 
-        setTimeout(() => highlightSlot('gapped-array-vis', actual, 'highlight-insert'), 50);
+        const rightDist = rightGap === -1 ? Infinity : rightGap - insertPos;
+        const leftDist = leftGap === -1 ? Infinity : (insertPos - 1 - leftGap);
+
+        let shifts, target, shiftStart, shiftEnd;
+        if (rightDist <= leftDist) {
+            // Shift the run [insertPos, rightGap-1] one cell to the right
+            shifts = rightDist;
+            for (let i = rightGap; i > insertPos; i--) {
+                gappedData[i] = gappedData[i - 1];
+            }
+            gappedData[insertPos] = key;
+            target = insertPos;
+            shiftStart = insertPos + 1;
+            shiftEnd = rightGap;
+        } else {
+            // Shift the run [leftGap+1, insertPos-1] one cell to the left
+            shifts = leftDist;
+            for (let i = leftGap; i < insertPos - 1; i++) {
+                gappedData[i] = gappedData[i + 1];
+            }
+            gappedData[insertPos - 1] = key;
+            target = insertPos - 1;
+            shiftStart = leftGap;
+            shiftEnd = insertPos - 2;
+        }
+
+        setTimeout(() => {
+            highlightSlot('gapped-array-vis', target, 'highlight-insert');
+            for (let i = shiftStart; i <= shiftEnd; i++) {
+                highlightSlot('gapped-array-vis', i, 'highlight-shift');
+            }
+        }, 50);
         return shifts;
     }
 
@@ -167,8 +174,21 @@ function initGappedArrayDemo() {
             Math.round(filled / GAPPED_SIZE * 100) + '%';
     }
 
+    function pickUniqueKey() {
+        // Retry until we find a key not already in either array so that every
+        // click produces a visible insert (not a silent duplicate no-op).
+        for (let tries = 0; tries < 100; tries++) {
+            const key = Math.floor(Math.random() * 99) + 1;
+            if (packedArray.indexOf(key) === -1 && gappedData.indexOf(key) === -1) {
+                return key;
+            }
+        }
+        return null;
+    }
+
     function doInsert() {
-        const key = Math.floor(Math.random() * 95) + 1;
+        const key = pickUniqueKey();
+        if (key === null) return;
         const ps = insertPacked(key);
         const gs = insertGapped(key);
         totalPackedShifts += ps;
@@ -296,6 +316,50 @@ function initModelSearchDemo() {
     let searchSteps = [];
     let currentStep = -1;
 
+    function drawLegend(ctx, x, y, items) {
+        ctx.save();
+        ctx.font = '12px Inter, sans-serif';
+        ctx.textBaseline = 'middle';
+        let cursor = x;
+        const rowY = y + 10;
+        for (const it of items) {
+            ctx.strokeStyle = it.color;
+            ctx.fillStyle = it.color;
+            ctx.lineWidth = 2.5;
+            if (it.dash) {
+                ctx.setLineDash(it.dash);
+                ctx.beginPath();
+                ctx.moveTo(cursor, rowY); ctx.lineTo(cursor + 22, rowY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else {
+                ctx.beginPath();
+                ctx.arc(cursor + 11, rowY, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = '#d1d5db';
+            ctx.textAlign = 'left';
+            ctx.fillText(it.label, cursor + 28, rowY);
+            cursor += 28 + ctx.measureText(it.label).width + 20;
+        }
+        ctx.restore();
+    }
+
+    function describeStep(step) {
+        if (!step) return '';
+        switch (step.type) {
+            case 'predict':
+                return `Step 0 \u2014 Linear model predicts position ${step.pos}. Now start exponential search from here.`;
+            case 'exp':
+                return `Exponential phase \u2014 doubling radius to ${step.radius}, bracket = [${step.lo}, ${step.hi}]. Keep doubling until the target is contained.`;
+            case 'binary':
+                return `Binary phase \u2014 bracket narrowed to [${step.lo}, ${step.hi}], probe mid = ${step.mid}. Halve the interval each iteration.`;
+            case 'found':
+                return `Done \u2014 true position is ${step.pos}. Model prediction was off by ${Math.abs((searchState ? searchState.pred : 0) - step.pos)} slot(s).`;
+        }
+        return '';
+    }
+
     function predict(model, key) {
         return Math.round(model.a * key + model.b);
     }
@@ -349,7 +413,7 @@ function initModelSearchDemo() {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, cw, ch);
 
-        const pad = { top: 50, right: 40, bottom: 50, left: 60 };
+        const pad = { top: 70, right: 40, bottom: 58, left: 60 };
         const plotW = cw - pad.left - pad.right;
         const plotH = ch - pad.top - pad.bottom;
 
@@ -374,7 +438,21 @@ function initModelSearchDemo() {
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, pad.top + plotH); ctx.lineTo(cw - pad.right, pad.top + plotH); ctx.stroke();
 
-        // Data points
+        // Real-data CDF: a dashed blue polyline through the actual (key, position) pairs.
+        // This is the curve the model is trying to approximate.
+        ctx.strokeStyle = 'rgba(96,165,250,0.75)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+            const x = scaleX(keys[i]);
+            const y = scaleY(positions[i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Data points on top of the CDF line
         ctx.fillStyle = '#3b82f6';
         for (let i = 0; i < N; i++) {
             ctx.beginPath();
@@ -384,7 +462,7 @@ function initModelSearchDemo() {
 
         // Model line
         const model = getModel();
-        ctx.strokeStyle = 'rgba(245,158,11,0.7)';
+        ctx.strokeStyle = 'rgba(245,158,11,0.85)';
         ctx.lineWidth = 2.5;
         ctx.setLineDash([8, 5]);
         ctx.beginPath();
@@ -394,18 +472,6 @@ function initModelSearchDemo() {
         ctx.lineTo(scaleX(maxK), scaleY(modelY1));
         ctx.stroke();
         ctx.setLineDash([]);
-
-        // Model label with background
-        const modelLabel = 'Linear Model: pos = a \u00B7 key + b';
-        ctx.font = 'bold 15px Inter, sans-serif';
-        const labelW = ctx.measureText(modelLabel).width;
-        const labelX = cw - pad.right - labelW - 16;
-        const labelY = scaleY(modelY1) - 20;
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.fillRect(labelX - 6, labelY - 14, labelW + 12, 20);
-        ctx.fillStyle = '#fbbf24';
-        ctx.textAlign = 'left';
-        ctx.fillText(modelLabel, labelX, labelY);
 
         // Axis labels
         ctx.fillStyle = '#d1d5db';
@@ -417,6 +483,14 @@ function initModelSearchDemo() {
         ctx.rotate(-Math.PI / 2);
         ctx.fillText('Position', 0, 0);
         ctx.restore();
+
+        // Inline legend along the top of the canvas
+        drawLegend(ctx, pad.left, 12, [
+            { color: '#3b82f6', dash: [4, 4], label: 'Real data CDF (true key\u2192pos)' },
+            { color: '#f59e0b', dash: [8, 5], label: 'Linear model  pos = a\u00B7key + b' },
+            { color: '#8b5cf6', dash: null,   label: 'Model prediction' },
+            { color: '#10b981', dash: null,   label: 'Actual position (found)' }
+        ]);
 
         if (!searchState) return;
 
@@ -476,9 +550,9 @@ function initModelSearchDemo() {
         ctx.stroke();
         // Label with background
         ctx.font = 'bold 14px Inter, sans-serif';
-        const predLabel = 'Predicted';
+        const predLabel = `Predicted = ${searchState.pred}`;
         const plW = ctx.measureText(predLabel).width;
-        ctx.fillStyle = 'rgba(139,92,246,0.8)';
+        ctx.fillStyle = 'rgba(139,92,246,0.85)';
         ctx.beginPath();
         ctx.roundRect(predX + 18, predY - 22, plW + 14, 24, 12);
         ctx.fill();
@@ -486,13 +560,48 @@ function initModelSearchDemo() {
         ctx.textAlign = 'left';
         ctx.fillText(predLabel, predX + 25, predY - 4);
 
-        // Draw actual position (found)
+        // Draw actual position (found) and the vertical error bracket between
+        // the model's prediction and the true position.
         if (s.type === 'found' || step >= searchSteps.length - 1) {
             const actualStep = searchSteps[searchSteps.length - 1];
-            ctx.fillStyle = '#10b981';
-            ctx.beginPath();
             const ax = scaleX(keys[actualStep.pos] || searchState.targetKey);
             const ay = scaleY(actualStep.pos);
+
+            // Error bracket: vertical double-headed line from (predX, predY) to (predX, ay)
+            const errVal = Math.abs(searchState.pred - actualStep.pos);
+            if (errVal > 0) {
+                ctx.strokeStyle = 'rgba(244,114,182,0.9)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(predX, predY);
+                ctx.lineTo(predX, ay);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                // Arrow heads
+                const dir = ay > predY ? 1 : -1;
+                ctx.beginPath();
+                ctx.moveTo(predX - 5, ay - dir * 6); ctx.lineTo(predX, ay); ctx.lineTo(predX + 5, ay - dir * 6);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(predX - 5, predY + dir * 6); ctx.lineTo(predX, predY); ctx.lineTo(predX + 5, predY + dir * 6);
+                ctx.stroke();
+                // Error label
+                ctx.font = 'bold 12px Inter, sans-serif';
+                const errLabel = `error = ${errVal}`;
+                const elW = ctx.measureText(errLabel).width;
+                const mid = (predY + ay) / 2;
+                ctx.fillStyle = 'rgba(244,114,182,0.9)';
+                ctx.beginPath();
+                ctx.roundRect(predX - elW - 22, mid - 10, elW + 14, 20, 10);
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'left';
+                ctx.fillText(errLabel, predX - elW - 15, mid + 4);
+            }
+
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
             ctx.arc(ax, ay, 9, 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = '#34d399';
@@ -502,7 +611,7 @@ function initModelSearchDemo() {
             ctx.stroke();
             // Found label with background
             ctx.font = 'bold 14px Inter, sans-serif';
-            const foundLabel = 'Found!';
+            const foundLabel = `Actual = ${actualStep.pos}`;
             const flW = ctx.measureText(foundLabel).width;
             ctx.fillStyle = 'rgba(16,185,129,0.85)';
             ctx.beginPath();
@@ -534,6 +643,23 @@ function initModelSearchDemo() {
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'center';
         ctx.fillText(keyLabel, tx, pad.top + plotH + 27);
+
+        // Step description banner just below the top legend
+        const desc = describeStep(s);
+        if (desc) {
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            const descW = Math.min(ctx.measureText(desc).width + 20, cw - pad.left - pad.right);
+            ctx.fillStyle = 'rgba(15,23,42,0.85)';
+            ctx.strokeStyle = 'rgba(96,165,250,0.5)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(pad.left, pad.top - 28, descW, 22, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#e5e7eb';
+            ctx.fillText(desc, pad.left + 10, pad.top - 12);
+        }
     }
 
     function doSearch() {
@@ -551,7 +677,7 @@ function initModelSearchDemo() {
         document.getElementById('search-iters-display').textContent = result.steps.length - 1;
 
         drawSearch(-1);
-        addSearchDataPoint(Math.abs(result.pred - result.actual), result.steps.length - 1);
+        addSearchDataPoint(Math.abs(result.pred - result.actual));
     }
 
     document.getElementById('btn-search-random').addEventListener('click', doSearch);
@@ -572,45 +698,13 @@ function initModelSearchDemo() {
     drawSearch(-1);
     window.addEventListener('resize', () => drawSearch(currentStep));
 
-    // Search comparison chart
-    let searchData = { errors: [], expIters: [], binIters: [] };
+    // Track recent prediction errors to drive the distribution chart below.
+    let searchData = { errors: [] };
 
-    function addSearchDataPoint(error, expIters) {
+    function addSearchDataPoint(error) {
         searchData.errors.push(error);
-        searchData.expIters.push(expIters);
-        searchData.binIters.push(Math.ceil(Math.log2(N)));
         updateSearchCharts();
     }
-
-    const searchCompCtx = document.getElementById('chart-search-comparison').getContext('2d');
-    const searchCompChart = new Chart(searchCompCtx, {
-        type: 'bar',
-        data: {
-            labels: [],
-            datasets: [
-                {
-                    label: 'Exponential Search',
-                    data: [],
-                    backgroundColor: 'rgba(16,185,129,0.7)',
-                    borderColor: '#10b981', borderWidth: 1
-                },
-                {
-                    label: 'Binary Search (full)',
-                    data: [],
-                    backgroundColor: 'rgba(239,68,68,0.5)',
-                    borderColor: '#ef4444', borderWidth: 1
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { position: 'top' } },
-            scales: {
-                x: { title: { display: true, text: 'Search #' } },
-                y: { title: { display: true, text: 'Iterations' }, beginAtZero: true }
-            }
-        }
-    });
 
     const errorCtx = document.getElementById('chart-model-error').getContext('2d');
     const errorChart = new Chart(errorCtx, {
@@ -635,12 +729,6 @@ function initModelSearchDemo() {
     });
 
     function updateSearchCharts() {
-        const last10 = Math.max(0, searchData.errors.length - 10);
-        searchCompChart.data.labels = searchData.errors.slice(last10).map((_, i) => i + last10 + 1);
-        searchCompChart.data.datasets[0].data = searchData.expIters.slice(last10);
-        searchCompChart.data.datasets[1].data = searchData.binIters.slice(last10);
-        searchCompChart.update();
-
         const errBuckets = [0, 0, 0, 0, 0, 0];
         for (const e of searchData.errors) {
             if (e >= 5) errBuckets[5]++;

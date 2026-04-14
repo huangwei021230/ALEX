@@ -19,7 +19,9 @@
             <a href="#gapped-array">Gapped Array</a>
             <a href="#model-search">Model Search</a>
             <a href="#adaptive-tree">Adaptive RMI</a>
+            <!-- Performance section hidden:
             <a href="#performance">Performance</a>
+            -->
         </div>
     </nav>
 
@@ -59,18 +61,20 @@
         </div>
     </section>
 
-    <!-- Section 1: Gapped Array -->
+    <!-- Section 1: Gapped Array & Model-Based Insert -->
     <section id="gapped-array" class="demo-section">
         <div class="section-header">
-            <h2>1. Gapped Array</h2>
-            <p class="section-subtitle">How intentional gaps enable fast model-based inserts</p>
+            <h2>1. Gapped Array &amp; Model-Based Insert</h2>
+            <p class="section-subtitle">How intentional gaps combined with a linear model enable fast inserts</p>
         </div>
 
         <div class="explanation-panel">
             <p>
-                Traditional sorted arrays require <strong>O(n)</strong> shifts per insert. ALEX uses <em>gapped arrays</em>:
-                the linear model predicts where each key should go, and gaps are placed according to the predicted CDF.
-                Inserts only need to shift elements until they reach a gap, dramatically reducing the average number of shifts.
+                Traditional sorted arrays require <strong>O(n)</strong> shifts per insert. ALEX uses <em>gapped arrays</em>
+                together with a learned linear model <code>pos = a &middot; key + b</code>: the model predicts where each key
+                should go, and the gaps are distributed according to the predicted CDF. For a <em>model-based insert</em>,
+                ALEX uses the model to jump directly to the predicted position, then shifts elements only until it reaches
+                the nearest gap &mdash; dramatically reducing the average number of shifts compared to a packed array.
             </p>
         </div>
 
@@ -115,19 +119,19 @@
         </div>
     </section>
 
-    <!-- Section 2: Model-Based Search -->
+    <!-- Section 2: Exponential Search -->
     <section id="model-search" class="demo-section alt-bg">
         <div class="section-header">
-            <h2>2. Model-Based Insert &amp; Exponential Search</h2>
-            <p class="section-subtitle">Linear models predict position; exponential search corrects the error</p>
+            <h2>2. Exponential Search</h2>
+            <p class="section-subtitle">Correcting model prediction error efficiently at lookup time</p>
         </div>
 
         <div class="explanation-panel">
             <p>
-                Each data node in ALEX has a linear model <code>pos = a &middot; key + b</code> that predicts where a key
-                should be located. For lookups, the model prediction is used as a starting point, and
-                <em>exponential search</em> (doubling the search radius) efficiently finds the exact position.
-                This is faster than binary search when the model error is small.
+                For lookups, ALEX starts from the position predicted by the data node's linear model and then uses
+                <em>exponential search</em> (doubling the search radius) to reach the true position. When the model
+                is accurate the correct slot is found in just a few iterations &mdash; far fewer than the
+                <code>log&#8322; n</code> iterations a plain binary search over the whole node would take.
             </p>
         </div>
 
@@ -135,6 +139,15 @@
             <div class="vis-panel wide">
                 <h3>Model Prediction &amp; Search</h3>
                 <canvas id="canvas-model-search" width="900" height="400"></canvas>
+                <p class="canvas-caption">
+                    <strong style="color:#60a5fa">Blue dashed line</strong> = the real data CDF (true mapping from key to position that ALEX is trying to learn).
+                    <strong style="color:#fbbf24">Orange dashed line</strong> = the learned linear model <code>pos = a&middot;key + b</code>.
+                    <strong style="color:#c4b5fd">Purple dot</strong> = the model's predicted position for the target key.
+                    <strong style="color:#34d399">Green dot</strong> = the true position found by the search.
+                    <strong style="color:#f472b6">Pink bracket</strong> = prediction error (how many slots off the model was).
+                    Click <em>Step Through Search</em> to watch the exponential phase double its radius until the bracket contains the target,
+                    then the binary phase shrink to the exact slot.
+                </p>
                 <div class="search-info">
                     <span>Search key: <strong id="search-key-display">--</strong></span>
                     <span>Model prediction: <strong id="model-pred-display">--</strong></span>
@@ -150,15 +163,9 @@
             <button id="btn-toggle-model-quality" class="btn btn-outline">Toggle Model Quality</button>
         </div>
 
-        <div class="side-by-side">
-            <div class="chart-container half">
-                <h3>Search Iterations: Exponential vs Binary</h3>
-                <canvas id="chart-search-comparison"></canvas>
-            </div>
-            <div class="chart-container half">
-                <h3>Model Error Distribution</h3>
-                <canvas id="chart-model-error"></canvas>
-            </div>
+        <div class="chart-container">
+            <h3>Model Error Distribution</h3>
+            <canvas id="chart-model-error"></canvas>
         </div>
 
         <div class="insight-box">
@@ -246,13 +253,17 @@
         </div>
     </section>
 
-    <!-- Section 4: Performance -->
-    <section id="performance" class="demo-section alt-bg">
+    <!-- Section 4: Performance Evaluation (hidden)
+    <section id="performance" class="demo-section alt-bg perf-collapsed">
         <div class="section-header">
             <h2>4. Performance Evaluation</h2>
             <p class="section-subtitle">How ALEX compares to traditional and learned index structures</p>
+            <button id="btn-toggle-performance" class="btn btn-primary perf-toggle-btn" type="button">
+                Show Performance Charts
+            </button>
         </div>
 
+        <div id="performance-body" class="performance-body">
         <div class="explanation-panel">
             <p>
                 ALEX achieves significant performance advantages over both traditional B-trees and
@@ -319,7 +330,10 @@
                 Together, they deliver consistent performance across diverse workloads.
             </p>
         </div>
+        </div>
     </section>
+    -->
+    <!-- /Section 4 -->
 
     <!-- Footer -->
     <footer>
