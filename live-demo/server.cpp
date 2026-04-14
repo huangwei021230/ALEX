@@ -141,13 +141,22 @@ static json tree_path_to_json(const std::vector<alex_trace::TraversalPathEntry>&
 }
 
 struct AlexState {
+    // Keep nodes small so the front-end can show gapped arrays comfortably
+    // and so inserts overflow fast enough to produce multi-level inner trees.
+    static constexpr int kDemoMaxNodeSize = 256;
+
     alex_index_t index;
     tracer_t tracer;
     std::mutex mtx;
     std::mt19937 rng{std::random_device{}()};
     int next_payload = 11;
 
+    void configure_index() {
+        index.set_max_node_size(kDemoMaxNodeSize);
+    }
+
     void init() {
+        configure_index();
         std::vector<std::pair<double, int>> bulk_data;
         for (int i = 1; i <= 10; i++) {
             bulk_data.push_back({static_cast<double>(i * 10), i});
@@ -161,6 +170,34 @@ struct AlexState {
         tracer.reset_ids();
         next_payload = 11;
         init();
+    }
+
+    // Build a demo-friendly tree: bulk-load a small seed, then perform many
+    // random inserts to trigger data-node splits and grow a second inner level.
+    void bulk_load_demo() {
+        index.~alex_index_t();
+        new (&index) alex_index_t();
+        tracer.reset_ids();
+        next_payload = 11;
+        configure_index();
+
+        std::vector<std::pair<double, int>> bulk_data;
+        const int kSeedKeys = 32;
+        for (int i = 1; i <= kSeedKeys; i++) {
+            bulk_data.push_back({static_cast<double>(i * 10), i});
+        }
+        index.bulk_load(bulk_data.data(), static_cast<int>(bulk_data.size()));
+        next_payload = kSeedKeys + 1;
+
+        // Inject enough inserts (clustered + uniform) to force overflows and
+        // downward splits, producing multi-level inner structure.
+        const int kExtraInserts = 240;
+        double lo = 5.0, hi = static_cast<double>(kSeedKeys) * 10.0 + 5.0;
+        std::uniform_real_distribution<double> uni(lo, hi);
+        for (int i = 0; i < kExtraInserts; i++) {
+            double key = std::round(uni(rng) * 100.0) / 100.0;
+            index.insert(key, next_payload++);
+        }
     }
 
     double get_key_range_min() {
@@ -295,6 +332,48 @@ int main() {
                     resp["num_shifts"] = trace.num_shifts;
                     resp["tree"] = tree_snapshot_to_json(snap);
                     resp["stats"] = stats_json(state.index);
+
+                } else if (action == "bulk_load") {
+                    state.bulk_load_demo();
+                    auto snap = state.tracer.dump_tree(state.index);
+                    resp["action"] = "bulk_load_ok";
+                    resp["tree"] = tree_snapshot_to_json(snap);
+                    resp["stats"] = stats_json(state.index);
+
+                } else if (action == "insert_many") {
+                    int n = msg.value("count", 50);
+                    if (n < 1) n = 1;
+                    if (n > 500) n = 500;
+                    std::string mode = msg.value("mode", std::string("uniform"));
+                    alex_trace::OperationTrace last_trace{};
+                    double last_key = 0.0;
+                    for (int i = 0; i < n; i++) {
+                        double key = (mode == "skew") ? state.gen_zipf_key()
+                                                      : state.gen_uniform_key();
+                        last_trace = state.tracer.trace_insert(
+                            state.index, key, state.next_payload++);
+                        last_key = key;
+                    }
+                    auto snap = state.tracer.dump_tree(state.index);
+                    resp["action"] = "insert_many_ok";
+                    resp["count"] = n;
+                    resp["last_key"] = last_key;
+                    resp["tree_path"] = tree_path_to_json(last_trace.tree_path);
+                    resp["data_node"] = gapped_array_to_json(last_trace.data_node);
+                    resp["exponential_search"] =
+                        exp_search_to_json(last_trace.exponential_search);
+                    resp["insert_position"] = last_trace.insert_position;
+                    resp["num_shifts"] = last_trace.num_shifts;
+                    resp["tree"] = tree_snapshot_to_json(snap);
+                    resp["stats"] = stats_json(state.index);
+
+                } else if (action == "get_data_node") {
+                    int node_id = msg.value("node_id", -1);
+                    state.tracer.dump_tree(state.index);
+                    auto ga = state.tracer.get_data_node_by_id(node_id);
+                    resp["action"] = "data_node";
+                    resp["node_id"] = node_id;
+                    resp["data_node"] = gapped_array_to_json(ga);
 
                 } else if (action == "lookup") {
                     double key;

@@ -179,6 +179,23 @@ class AlexTracer {
     return snap;
   }
 
+  // Fetch gapped array for a data node by the id assigned in the most recent
+  // dump_tree. Returns empty-capacity info when the id is unknown or refers to
+  // a model node. Callers are expected to have just called dump_tree.
+  GappedArrayInfo get_data_node_by_id(int node_id) {
+    GappedArrayInfo info;
+    info.node_id = node_id;
+    info.capacity = 0;
+    info.num_keys = 0;
+    info.fill_ratio = 0.0;
+    for (auto& kv : node_id_map_) {
+      if (kv.second == node_id && kv.first && kv.first->is_leaf_) {
+        return read_gapped_array(static_cast<data_node_type*>(kv.first), node_id);
+      }
+    }
+    return info;
+  }
+
   GappedArrayInfo read_gapped_array(data_node_type* dnode, int node_id = -1) {
     GappedArrayInfo info;
     info.node_id = (node_id >= 0) ? node_id : get_or_assign_id(dnode);

@@ -16,10 +16,23 @@
     </div>
 
     <main>
+        <section class="hero">
+            <h1 class="hero-title">ALEX <span class="hero-accent">Live Demo</span></h1>
+            <p class="hero-subtitle">
+                A real-time visualization wired to the ALEX C++ backend &mdash;
+                watch the <strong>RMI tree</strong> evolve with every insert,
+                inspect key placement inside the <strong>Gapped Array</strong>,
+                and follow the <strong>Exponential Search</strong> behind each lookup.
+            </p>
+        </section>
+
         <div class="controls">
-            <button id="btn-insert-uniform" class="btn btn-primary" disabled>Insert Uniform</button>
-            <button id="btn-insert-skew" class="btn btn-secondary" disabled>Insert Skew</button>
-            <input id="lookup-key" class="lookup-input" type="number" step="any" placeholder="Key (optional)">
+            <button id="btn-bulk-load" class="btn btn-cyan" disabled>Bulk Load</button>
+            <button id="btn-insert-uniform" class="btn btn-primary" disabled>Insert 1 (Uniform)</button>
+            <button id="btn-insert-skew" class="btn btn-secondary" disabled>Insert 1 (Skew)</button>
+            <button id="btn-insert-many-uniform" class="btn btn-primary" disabled>Insert 50 (Uniform)</button>
+            <button id="btn-insert-many-skew" class="btn btn-secondary" disabled>Insert 50 (Skew)</button>
+            <input id="lookup-key" class="lookup-input" type="number" step="any" placeholder="Lookup key">
             <button id="btn-lookup" class="btn btn-green" disabled>Lookup</button>
             <button id="btn-reset" class="btn btn-outline" disabled>Reset</button>
         </div>
@@ -41,19 +54,37 @@
 
             <div class="panel">
                 <div class="panel-title" id="array-panel-title">Gapped Array</div>
+                <div class="panel-subtitle" id="array-panel-subtitle">Click any node in the RMI tree to inspect it.</div>
                 <div class="panel-body" id="array-panel-body"></div>
                 <div class="stats-bar" id="array-stats"></div>
             </div>
 
             <div class="panel">
                 <div class="panel-title" id="search-panel-title">Exponential Search</div>
-                <div class="panel-body">
+                <div class="panel-body search-body">
                     <canvas id="canvas-search"></canvas>
                 </div>
                 <div class="stats-bar" id="search-stats"></div>
             </div>
         </div>
     </main>
+
+    <section id="detail-of-alex" class="detail-section">
+        <div class="detail-header">
+            <h2 class="detail-title">Detail of ALEX</h2>
+            <p class="detail-subtitle">
+                A deeper, self-contained walkthrough of the concepts you just saw in action above
+                &mdash; gapped arrays, exponential search, and the adaptive RMI tree.
+            </p>
+        </div>
+        <iframe
+            id="detail-frame"
+            src="detail/index.html"
+            title="Detail of ALEX"
+            scrolling="no"
+            frameborder="0"
+            loading="lazy"></iframe>
+    </section>
 
     <script src="app.js"></script>
 </body>
