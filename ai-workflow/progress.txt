@@ -1,0 +1,22 @@
+# Ralph Progress Log
+Started: Tue Apr 14 03:58:39 AM UTC 2026
+
+## Research Patterns
+- Build with `bash build.sh` from project root; outputs go to `build/` directory
+- ALEX uses C++14 standard (set in CMakeLists.txt) but some code uses `if constexpr` (C++17) — compiler warns but compiles
+- Unit tests use doctest framework (downloaded at configure time); 42 test cases, 42490 assertions
+- Example output: `Final num keys: 199`, `Num inserts: 109`
+---
+
+## 2026-04-14 - RT-001
+- Compiled ALEX project using `bash build.sh` — completed with no errors (only warnings)
+- Ran `./build/example` — output: `Final num keys: 199` and `Num inserts: 109` (matches expected)
+- Ran `./build/test_alex` — all 42 test cases passed, 42490 assertions, 0 failures
+- Files changed: none (verification only)
+- Commands: `bash build.sh`, `./build/example`, `./build/test_alex`
+- Key findings: Build system uses CMake with Release config by default; downloads doctest 2.4.6 at configure time
+- **Learnings for future iterations:**
+  - The build produces `example`, `benchmark`, and `test_alex` executables in `build/`
+  - Warnings about `if constexpr` and operator precedence are pre-existing and harmless
+  - CMake downloads doctest from GitHub — requires internet on first configure
+---

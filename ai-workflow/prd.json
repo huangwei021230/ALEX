@@ -1,0 +1,176 @@
+{
+  "project": "ALEXLiveDemo",
+  "description": "Compile ALEX and build an interactive WebSocket-based live demo with three visualization panels (RMI tree, gapped array, exponential search) driven by single insert/lookup operations from the browser.",
+  "userStories": [
+    {
+      "id": "RT-001",
+      "title": "Compile ALEX and verify existing example/tests",
+      "description": "Run the existing build script and confirm the baseline ALEX project compiles and the example program plus unit tests pass before adding any new code.",
+      "acceptanceCriteria": [
+        "`./build.sh` completes with no errors",
+        "`./build/example` prints `Final num keys: 199` and `Num inserts: 109`",
+        "`./build/test_alex` runs and reports all unit tests passing",
+        "Scripts run without errors"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "RT-002",
+      "title": "Vendor C++ HTTP/WebSocket and JSON dependencies",
+      "description": "Add header-only dependencies needed by the live-demo server (Crow or websocketpp+cpp-httplib for HTTP/WS, nlohmann/json for JSON) under `live-demo/deps/` and wire them into CMake so they are available to a new target.",
+      "acceptanceCriteria": [
+        "`live-demo/deps/` contains the vendored header-only libraries (or CMake FetchContent rules pull them at configure time)",
+        "`CMakeLists.txt` exposes the include paths for the new dependencies",
+        "A trivial `live-demo/server.cpp` that includes the WebSocket and JSON headers compiles via `./build.sh`",
+        "Scripts run without errors"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-003",
+      "title": "Minimal live-demo-server with HTTP static file serving on port 8887",
+      "description": "Implement the skeleton of `live-demo/server.cpp` as a new CMake target `live-demo-server` that listens on port 8887, serves static files from `live-demo/`, accepts a WebSocket upgrade at `/ws`, and echoes a hello message. No ALEX integration yet.",
+      "acceptanceCriteria": [
+        "New CMake target `live-demo-server` defined in `CMakeLists.txt`",
+        "`./build/live-demo-server` starts and prints `Listening on http://localhost:8887`",
+        "`curl http://localhost:8887/index.html` returns a placeholder HTML file from `live-demo/`",
+        "A WebSocket client connecting to `ws://localhost:8887/ws` receives a hello/ack message",
+        "Scripts run without errors"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-004",
+      "title": "Add ALEX trace instrumentation for tree, gapped array, and search steps",
+      "description": "Add lightweight read-only accessors (or a thin wrapper header in `live-demo/`) to expose the internal state needed for trace data: model node slope/intercept/children, data node `key_slots_`/`bitmap_`/capacity, and the per-step exponential search comparisons used during insert/lookup.",
+      "acceptanceCriteria": [
+        "Helper header (e.g. `live-demo/alex_trace.h`) provides functions to dump the full tree as a structured C++ object and to read a data node's gapped array",
+        "Either a trace-mode variant of insert/lookup or callbacks record each exponential search step (predicted pos, actual pos, per-step range and comparison key)",
+        "A small C++ test or debug `main` exercises the helpers on a 10-key bulk-loaded ALEX instance and prints the trace for one insert and one lookup",
+        "Existing `./build/test_alex` still passes after the changes",
+        "Scripts run without errors"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-005",
+      "title": "Wire ALEX into the server with init, get_tree, get_stats, and reset",
+      "description": "Inside `live-demo/server.cpp`, instantiate a real ALEX index, bulk-load 10 evenly-spaced keys (10..100) on startup, and implement the `get_tree`, `get_stats`, and `reset` JSON commands over WebSocket using the trace helpers from RT-004.",
+      "acceptanceCriteria": [
+        "Server on startup constructs an ALEX index and bulk-loads 10 keys (10, 20, ..., 100)",
+        "WebSocket command `{\"action\":\"get_tree\"}` returns a JSON object with all model and data nodes, model parameters, sizes, and parent-child edges",
+        "WebSocket command `{\"action\":\"get_stats\"}` returns `{num_keys, num_inserts, num_lookups}`",
+        "WebSocket command `{\"action\":\"reset\"}` destroys and re-initializes the index and returns `{\"action\":\"reset_ok\", \"stats\": {...}}`",
+        "Scripts run without errors"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-006",
+      "title": "Implement insert_uniform, insert_skew, and lookup commands with full trace",
+      "description": "Implement the three single-operation WebSocket commands. Each returns the JSON shape from the PRD: `tree_path`, `data_node` gapped array state, and `exponential_search` steps, plus updated `stats`.",
+      "acceptanceCriteria": [
+        "`insert_uniform` generates one random key from a uniform distribution within the current key range and inserts it",
+        "`insert_skew` generates one random key from a zipf distribution and inserts it",
+        "`lookup` accepts an optional `key` (else picks a random existing key) and performs a point lookup",
+        "All three responses include `tree_path`, `data_node` (with `keys`, position, and shifts/lookup_position), and `exponential_search` (with `predicted_pos`, `actual_pos`, and per-step ranges) populated from the real ALEX instance",
+        "Manual WebSocket smoke test (e.g., a small Python or `websocat` script) exercises each command and prints a non-empty trace",
+        "Scripts run without errors"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-007",
+      "title": "Frontend skeleton: layout, controls, theme, and WebSocket client",
+      "description": "Create `live-demo/index.html`, `live-demo/style.css`, and `live-demo/app.js` with the dark theme reused from `demo/style.css`, a top nav with connection status, control buttons (Insert Uniform, Insert Skew, Lookup, Reset), an optional lookup-key input, and an auto-connecting WebSocket client to `ws://localhost:8887/ws`.",
+      "acceptanceCriteria": [
+        "`live-demo/index.html`, `live-demo/style.css`, `live-demo/app.js` exist and are served by `live-demo-server`",
+        "Page reuses the dark theme CSS variables (`--bg-primary`, `--accent`, etc.) from `demo/style.css`",
+        "Top bar shows `ALEX Live Demo` branding and a connection status dot (green when connected, red otherwise)",
+        "Control panel has buttons `Insert Uniform`, `Insert Skew`, `Lookup`, `Reset` and an optional lookup-key input field",
+        "On page load the JS auto-connects to `ws://localhost:8887/ws` and logs received messages to the browser console",
+        "Verified in a real browser that the page loads, status dot turns green, and clicking each button sends the corresponding action over the WebSocket",
+        "Scripts run without errors"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-008",
+      "title": "Frontend RMI tree visualization with red traversal-path highlight",
+      "description": "Render the ALEX tree returned by `get_tree` on a Canvas in a top-down hierarchical layout, with model nodes blue, data nodes green, default edges in dark gray, and the traversal path from the most recent operation highlighted in red.",
+      "acceptanceCriteria": [
+        "Tree panel renders all model and data nodes from the `get_tree` response on a Canvas, with model nodes showing slope/intercept and data nodes showing num_keys and fill ratio",
+        "Default edges and node borders use the muted/dark theme colors; traversal path edges and node borders from the most recent insert/lookup are drawn in red (`var(--red)`/`#ef4444`)",
+        "Stats bar below the canvas shows Model Nodes, Data Nodes, Total Keys, and Tree Depth",
+        "Tree updates after each operation and remains readable for trees with up to ~50 nodes",
+        "Verified in a real browser that the tree renders for the initial 10-key index and that the red path appears after an insert and a lookup",
+        "Scripts run without errors"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-009",
+      "title": "Frontend gapped array visualization for the target data node",
+      "description": "Add a panel that displays the gapped array of the data node touched by the most recent operation, with filled vs gap slots, the operation position, shifted slots, and the model-predicted position highlighted per the PRD color scheme.",
+      "acceptanceCriteria": [
+        "Panel renders the `data_node.keys` array as cells (filled cells show the key with blue background, gap cells use a dashed border)",
+        "Insert/lookup position highlighted green with a glow; shifted slots highlighted orange; model-predicted position marked with a purple indicator",
+        "Stats line shows capacity, fill count, fill ratio %, and number of shifts for the current operation",
+        "Panel title shows the displayed data node id (e.g. `Data Node #3 — Gapped Array`)",
+        "Verified in a real browser that the array updates correctly after several inserts and lookups",
+        "Scripts run without errors"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-010",
+      "title": "Frontend exponential search visualization",
+      "description": "Add the third panel: a Canvas/SVG visualization of the exponential search process that shows the predicted position (purple), actual position (green), and each doubling search range as a red bracket, with stats and a `Direct Hit!` indicator when error is zero.",
+      "acceptanceCriteria": [
+        "Panel renders a horizontal bar of the data node positions with a purple marker for the predicted position and a green marker for the actual position",
+        "Each exponential search step from the trace is drawn as a progressively wider red bracket with a direction arrow",
+        "Stats show predicted pos, actual pos, number of steps, and model error (|predicted − actual|)",
+        "Shows a `Direct Hit!` indicator when model error is 0",
+        "Verified in a real browser that the panel updates correctly after lookups and inserts",
+        "Scripts run without errors"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "RT-011",
+      "title": "End-to-end integration, stability run, and polish",
+      "description": "Run the full pipeline end-to-end: start the server, open the browser, exercise each button, and stress the system with many sequential inserts to confirm tree evolution and stability. Fix any layout, console-error, or crash issues found.",
+      "acceptanceCriteria": [
+        "`./build/live-demo-server` starts and prints the listening message; `http://localhost:8887` opens the demo page with WebSocket auto-connected",
+        "Initial state shows the tree built from 10 keys and all three panels populated after the first operation",
+        "Insert Uniform, Insert Skew, Lookup, and Reset all update all three visualizations as specified in the PRD",
+        "50+ sequential inserts complete without browser console errors, server crashes, or layout overflow; node splits become visible in the tree",
+        "No regressions: `./build/test_alex` and `./build/example` still pass",
+        "Scripts run without errors"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
